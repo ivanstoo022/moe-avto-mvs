@@ -82,7 +82,8 @@ def parse_row(r):
     date = norm_date(r.get('d_reg') or r.get('dreg'))
     if not date:
         return None
-    code_raw = r.get('oper_code') or r.get('opercodeoperas') or ''
+    # Назва колонки коду дії різна в різні роки: OPER_CODE, operCodeOperas, CD.OPER_CODE||'-'||CD.OPERAS.
+    code_raw = next((v for k, v in r.items() if 'oper_code' in k or 'opercode' in k), '') or ''
     name = clean(r.get('oper_name'))
     m = re.match(r'^\s*(\d+)\s*(?:-\s*(.*))?$', code_raw)
     if not m:

@@ -1,0 +1,41 @@
+# Щомісячне збирання довідника МВС і публікація на GitHub Pages (гілка gh-pages, лише останній стан).
+name: Збирання довідника МВС
+
+on:
+  schedule:
+    - cron: '0 3 5 * *' # 5-го числа щомісяця, 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Збирання
+        env:
+          MVS_SIGNING_KEY: ${{ secrets.MVS_SIGNING_KEY }}
+        run: python build_index.py site
+      - name: Публікація (історію не зберігаємо — кожного разу один коміт)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd site
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "moe-avto-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Довідник МВС $(date -u +%Y-%m-%d)"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

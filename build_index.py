@@ -26,6 +26,7 @@ import urllib.request
 import zipfile
 
 CKAN = 'https://data.gov.ua/api/3/action/package_show?id='
+ALLOWED_SOURCE = 'https://data.gov.ua/'
 DATASETS = [
     '06779371-308f-42d7-895e-5a39833375f0',  # МВС: архіви за роки
     '00a6c5c6-ff57-406c-a6e5-795acbaca5c3',  # ГСЦ МВС: поточний рік
@@ -133,6 +134,10 @@ def source_urls():
         for res in data['resources']:
             url = res.get('url') or ''
             if url.lower().endswith(('.zip', '.csv')):
+                # Лише HTTPS і лише data.gov.ua: дані після збирання підписуються, тож чужа адреса
+                # в описі набору (підміна, помилка) не повинна потрапити в довідник.
+                if not url.startswith(ALLOWED_SOURCE):
+                    sys.exit(f'Неочікуване джерело даних: {url}')
                 urls.append(url)
     return urls
 

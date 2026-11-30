@@ -1,14 +1,22 @@
-# Щомісячне збирання довідника МВС і публікація на GitHub Pages (гілка gh-pages, лише останній стан).
+# Довідник МВС (щомісяця) і база розшуку Нацполіції (щодня) → GitHub Pages (гілка gh-pages, лише останній стан).
 name: Збирання довідника МВС
 
 on:
   schedule:
-    - cron: '0 3 5 * *' # 5-го числа щомісяця, 03:00 UTC
+    - cron: '0 3 5 * *' # повне збирання: 5-го числа щомісяця, 03:00 UTC
+    - cron: '30 4 * * *' # лише розшук: щодня, 04:30 UTC
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'full — довідник МВС і розшук; wanted — лише розшук'
+        type: choice
+        options: [full, wanted]
+        default: full
 
 permissions:
   contents: write
 
+# Одна черга для обох режимів: публікації не перезаписують одна одну.
 concurrency:
   group: build
   cancel-in-progress: false
@@ -17,6 +25,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    env:
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (github.event.schedule == '30 4 * * *' && 'wanted' || 'full') }}
     steps:
       # Дії закріплені за конкретним комітом: процес має доступ до ключа підпису, тож підмінена
       # версія дії могла б підписати фальшиві дані.
@@ -27,19 +37,30 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
-      - name: Збирання
+      - name: Поточна публікація (для режиму «лише розшук» — довідник МВС лишається як є)
+        if: env.MODE == 'wanted'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: git clone -q --depth 1 --branch gh-pages "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site && rm -rf site/.git
+      - name: Довідник МВС
+        if: env.MODE == 'full'
         env:
           MVS_SIGNING_KEY: ${{ secrets.MVS_SIGNING_KEY }}
         run: python build_index.py site
+      - name: База розшуку
+        env:
+          MVS_SIGNING_KEY: ${{ secrets.MVS_SIGNING_KEY }}
+        run: rm -rf site/wanted && python build_wanted.py site
       - name: Публікація (історію не зберігаємо — кожного разу один коміт)
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          test -f site/v1/meta.txt && test -f site/wanted/v1/meta.txt
           cd site
           touch .nojekyll
           git init -q -b gh-pages
           git config user.name "moe-avto-bot"
           git config user.email "actions@users.noreply.github.com"
           git add -A
-          git commit -q -m "Довідник МВС $(date -u +%Y-%m-%d)"
+          git commit -q -m "Довідник МВС і розшук ($MODE) $(date -u +%Y-%m-%d)"
           git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

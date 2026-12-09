@@ -1,22 +1,25 @@
-# Довідник МВС (щомісяця) і база розшуку Нацполіції (щодня) → GitHub Pages (гілка gh-pages, лише останній стан).
+# Довідник МВС (щомісяця), база розшуку Нацполіції (щодня) і прогноз погоди MET Norway (щодня)
+# → GitHub Pages (гілка gh-pages, лише останній стан).
 name: Збирання довідника МВС
 
 on:
   schedule:
     - cron: '0 3 5 * *' # повне збирання: 5-го числа щомісяця, 03:00 UTC
     - cron: '30 4 * * *' # лише розшук: щодня, 04:30 UTC
+    # Погода: не о XX:00 (правило MET Norway) і ще випадкова затримка до 20 хв у кроці нижче.
+    - cron: '23 2 * * *'
   workflow_dispatch:
     inputs:
       mode:
-        description: 'full — довідник МВС і розшук; wanted — лише розшук'
+        description: 'full — довідник МВС і розшук; wanted — лише розшук; weather — лише погода'
         type: choice
-        options: [full, wanted]
+        options: [full, wanted, weather]
         default: full
 
 permissions:
   contents: write
 
-# Одна черга для обох режимів: публікації не перезаписують одна одну.
+# Одна черга для всіх режимів: публікації не перезаписують одна одну.
 concurrency:
   group: build
   cancel-in-progress: false
@@ -26,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
-      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (github.event.schedule == '30 4 * * *' && 'wanted' || 'full') }}
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (github.event.schedule == '30 4 * * *' && 'wanted' || (github.event.schedule == '23 2 * * *' && 'weather' || 'full')) }}
     steps:
       # Дії закріплені за конкретним комітом: процес має доступ до ключа підпису, тож підмінена
       # версія дії могла б підписати фальшиві дані.
@@ -37,20 +40,34 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
-      - name: Поточна публікація (для режиму «лише розшук» — довідник МВС лишається як є)
-        if: env.MODE == 'wanted'
+      - name: Тести збирача погоди (без мережі)
+        if: env.MODE == 'weather'
+        run: python -m unittest -v test_build_weather
+      # Кожен режим оновлює лише свою частину — решту публікації (довідник, розшук, погоду) зберігаємо.
+      - name: Поточна публікація
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: git clone -q --depth 1 --branch gh-pages "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site && rm -rf site/.git
+        run: |
+          git clone -q --depth 1 --branch gh-pages "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site || mkdir -p site
+          rm -rf site/.git
       - name: Довідник МВС
         if: env.MODE == 'full'
         env:
           MVS_SIGNING_KEY: ${{ secrets.MVS_SIGNING_KEY }}
-        run: python build_index.py site
+        run: rm -rf site/v1 && python build_index.py site
       - name: База розшуку
+        if: env.MODE != 'weather'
         env:
           MVS_SIGNING_KEY: ${{ secrets.MVS_SIGNING_KEY }}
         run: rm -rf site/wanted && python build_wanted.py site
+      - name: Погода MET Norway
+        if: env.MODE == 'weather'
+        env:
+          MVS_SIGNING_KEY: ${{ secrets.MVS_SIGNING_KEY }}
+        run: |
+          # Правило MET Norway: не планувати запити на одну й ту саму хвилину — випадкова затримка 0–20 хв.
+          if [ "${{ github.event_name }}" = "schedule" ]; then sleep $((RANDOM % 1200)); fi
+          python build_weather.py site
       - name: Публікація (історію не зберігаємо — кожного разу один коміт)
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -62,5 +79,5 @@ jobs:
           git config user.name "moe-avto-bot"
           git config user.email "actions@users.noreply.github.com"
           git add -A
-          git commit -q -m "Довідник МВС і розшук ($MODE) $(date -u +%Y-%m-%d)"
+          git commit -q -m "Довідник МВС, розшук і погода ($MODE) $(date -u +%Y-%m-%d)"
           git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

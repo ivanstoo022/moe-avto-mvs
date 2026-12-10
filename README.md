@@ -25,3 +25,10 @@
   429/403). Телефони до MET Norway не звертаються — лише до цих файлів.
 - **Оновлення:** раз на місяць GitHub Actions (`.github/workflows/build.yml`) збирає все наново й
   публікує в гілку `gh-pages`. Ключ підпису — лише в секретах репозиторію (`MVS_SIGNING_KEY`).
+
+## Сторінки застосунку
+
+`pages/privacy/` і `pages/terms/` — політика конфіденційності й умови використання застосунку «Моє авто»
+(для App Store і Google Play). Їх генерує репозиторій застосунку (`npm run site`) з тих самих текстів, що в
+застосунку; сюди копіюють готові файли. Робот публікує їх на GitHub Pages разом із даними:
+https://ivanstoo022.github.io/moe-avto-mvs/privacy/ і https://ivanstoo022.github.io/moe-avto-mvs/terms/.

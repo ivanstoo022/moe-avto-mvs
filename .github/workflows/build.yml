@@ -50,6 +50,12 @@ jobs:
         run: |
           git clone -q --depth 1 --branch gh-pages "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site || mkdir -p site
           rm -rf site/.git
+      # Сторінки застосунку «Моє авто» (політика конфіденційності й умови використання) — генеруються в
+      # репозиторії застосунку (npm run site) і лежать тут у pages/; публікуємо їх щоразу разом із даними.
+      - name: Сторінки застосунку
+        run: |
+          rm -rf site/privacy site/terms
+          cp -R pages/. site/
       - name: Довідник МВС
         if: env.MODE == 'full'
         env:

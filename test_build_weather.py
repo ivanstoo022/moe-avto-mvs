@@ -88,10 +88,10 @@ class Requests(unittest.TestCase):
     def test_4_one_request_per_point_kyiv_shared(self):
         op = FakeOpener(ok())
         st, _ = run(op)
-        self.assertEqual(len(op.requests), 24)  # 25 областей, Київ і Київська область — одна точка
+        self.assertEqual(len(op.requests), 25)  # 26 областей, Київ і Київська область — одна точка
         urls = [r.full_url for r in op.requests]
         self.assertEqual(len(urls), len(set(urls)))
-        self.assertEqual(len(st['points']), 24)
+        self.assertEqual(len(st['points']), 25)
 
     def test_4_not_before_expires(self):
         st, _ = run(FakeOpener(ok(Expires='Tue, 09 Dec 2026 23:00:00 GMT')))
@@ -127,12 +127,12 @@ class Requests(unittest.TestCase):
 
     def test_7_203_warns_but_uses_data(self):
         st, logs = run(FakeOpener(ok(status=203)))
-        self.assertEqual(len(st['points']), 24)
+        self.assertEqual(len(st['points']), 25)
         self.assertTrue(any('застарілою' in l for l in logs))
 
     def test_gzip_body(self):
         st, _ = run(FakeOpener(ok(gz=True)))
-        self.assertEqual(len(st['points']), 24)
+        self.assertEqual(len(st['points']), 25)
 
     def test_redirect_only_to_api_met_no(self):
         h = bw._SameHostRedirect()
@@ -168,7 +168,7 @@ class Files(unittest.TestCase):
         st, _ = run(FakeOpener(ok()))
         with tempfile.TemporaryDirectory() as d:
             n = bw.write_files(d, st, lambda b: 'a' * 128)
-            self.assertEqual(n, 25)
+            self.assertEqual(n, 26)
             with open(os.path.join(d, 'weather', 'v1', 'kyiv_oblast.txt'), encoding='utf-8') as f:
                 text = f.read()
             sig, payload = text.split('\n', 1)

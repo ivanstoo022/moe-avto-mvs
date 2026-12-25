@@ -20,7 +20,7 @@
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) і [NLOD 2.0](https://data.norge.no/nlod/en/2.0).
   Дані змінено: з погодинного прогнозу ми рахуємо середню добову температуру за київським часом для центру
   кожної області (до 10 днів) — це похідні дані, MET Norway за них не відповідає. Збирач — `build_weather.py`
-  (щодня, раз на добу для кожної з 24 точок, за [умовами MET Norway](https://docs.api.met.no/doc/TermsOfService):
+  (щодня, раз на добу для кожної з 25 точок, за [умовами MET Norway](https://docs.api.met.no/doc/TermsOfService):
   User-Agent `MoeAvto/1.0 moeavto.support@gmail.com`, If-Modified-Since, без запитів раніше Expires, зупинка на
   429/403). Телефони до MET Norway не звертаються — лише до цих файлів.
 - **Оновлення:** раз на місяць GitHub Actions (`.github/workflows/build.yml`) збирає все наново й
